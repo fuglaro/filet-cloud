@@ -1,6 +1,13 @@
 #!/bin/bash
-VER=v$(date '+%y.%m').$(git rev-parse --short HEAD~5 | xxd -r -p | base64)
-mkdir -p builds
+BASE_HASH=$(git rev-parse --short=8 HEAD | xxd -r -p | base64 | tr '+/' '-_' | tr -d '=\n')
+VER="v$(date -u '+%y.%m').${BASE_HASH}"
+DIFF=$(git diff HEAD)
+if [ -n "$DIFF" ]; then
+  SHA_CMD="sha256sum"
+  command -v sha256sum >/dev/null 2>&1 || SHA_CMD="shasum -a 256"
+  DIRTY_HASH=$(printf '%s' "$DIFF" | $SHA_CMD | cut -c1-8 | xxd -r -p | base64 | tr '+/' '-_' | tr -d '=\n')
+  VER="${VER}.${DIRTY_HASH}"
+fimkdir -p builds
 GOARCH=arm GOARM=5 GOOS=linux go build -ldflags "-X main.version=$VER" -o builds/filet-cloud-raspberry-pi
 GOARCH=arm64 GOOS=android go build -ldflags "-X main.version=$VER" -o builds/filet-cloud-android
 GOARCH=arm64 GOOS=darwin go build -ldflags "-X main.version=$VER" -o builds/filet-cloud-macos-apple
